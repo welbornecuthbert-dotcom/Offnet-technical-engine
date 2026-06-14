@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raven Technical Engine</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #0b0f19; color: #e2e8f0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        
+        header { background-color: #111827; padding: 15px; border-bottom: 2px solid #1f2937; text-align: center; }
+        header h1 { font-size: 1.5rem; color: #38bdf8; letter-spacing: 1px; }
+        
+        .control-deck { background-color: #1f2937; padding: 12px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .mode-btn { background: #374151; color: #9ca3af; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+        .mode-btn:hover { background: #4b5563; color: #fff; }
+        .mode-btn.active { background: #0284c7; color: #ffffff; box-shadow: 0 0 10px rgba(2, 132, 199, 0.5); }
+
+        .file-upload-btn { background: #475569; color: #f1f5f9; border: 1px dashed #94a3b8; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        .file-upload-btn:hover { background: #334155; border-color: #38bdf8; color: #38bdf8; }
+        #file-input { display: none; }
+
+        /* Main Workspace Switcher Containers */
+        .workspace-view { flex: 1; display: flex; overflow: hidden; width: 100%; }
+        .hidden { display: none !important; }
+
+        /* INTERFACE 1: Dual Panel Workspace (Technical Utilities) */
+        .panel { flex: 1; display: flex; flex-direction: column; padding: 15px; border-right: 1px solid #1f2937; }
+        .panel:last-child { border-right: none; background-color: #0d1527; }
+        .panel-header { font-size: 0.9rem; text-transform: uppercase; color: #64748b; margin-bottom: 8px; font-weight: bold; letter-spacing: 0.5px; }
+        textarea { flex: 1; background-color: #111827; border: 1px solid #1f2937; border-radius: 6px; color: #f1f5f9; padding: 12px; font-family: 'Courier New', Courier, monospace; font-size: 0.95rem; resize: none; outline: none; }
+        textarea:focus { border-color: #0284c7; }
+        .terminal-output { flex: 1; background-color: #020617; border: 1px solid #1f2937; border-radius: 6px; padding: 15px; overflow-y: auto; font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap; color: #38bdf8; }
+        .action-container { padding: 15px; background-color: #111827; display: flex; justify-content: flex-end; border-top: 1px solid #1f2937; }
+
+        /* INTERFACE 2: Classic Bubble Chat View */
+        #chat-interface { flex-direction: column; max-width: 800px; margin: 0 auto; width: 100%; padding: 20px; box-sizing: border-box; }
+        .chat-timeline { flex: 1; background-color: #020617; border: 1px solid #1f2937; border-radius: 8px; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; margin-bottom: 15px; }
+        
+        /* Chat Bubble Style Engine */
+        .msg { max-width: 75%; padding: 12px 16px; border-radius: 12px; font-size: 0.98rem; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
+        .user-msg { background-color: #0284c7; color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .ai-msg { background-color: #1e293b; color: #38bdf8; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #334155; }
+        .system-status { text-align: center; color: #64748b; font-size: 0.85rem; font-style: italic; align-self: center; }
+
+        .chat-input-deck { display: flex; gap: 10px; background: #111827; padding: 10px; border-radius: 8px; border: 1px solid #1f2937; }
+        .chat-input-deck input { flex: 1; background: transparent; border: none; color: #f1f5f9; font-size: 1rem; outline: none; padding: 5px; }
+        
+        /* Shared Button Styles */
+        .prime-btn { background-color: #22c55e; color: #fff; border: none; padding: 12px 30px; font-size: 1rem; font-weight: bold; border-radius: 6px; cursor: pointer; transition: background 0.2s; }
+        .prime-btn:hover { background-color: #16a34a; }
+        .prime-btn:disabled { background-color: #4b5563; cursor: not-allowed; }
+
+        @media (max-width: 768px) {
+            body { overflow-y: auto; height: auto; min-height: 100vh; }
+            .workspace-view { height: auto; }
+            #utility-interface { flex-direction: column; }
+            .panel { height: 350px; flex: none; }
+            #chat-interface { height: calc(100vh - 180px); }
+            .prime-btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>OFFNET TECHNICAL ENGINE</h1>
+    </header>
+
+    <div class="control-deck">
+        <button id="btn-sum" class="mode-btn active" onclick="setMode('summarize', this)">📑 Summarize Data</button>
+        <button id="btn-blue" class="mode-btn" onclick="setMode('blueprint', this)">📐 Architecture Blueprint</button>
+        <button id="btn-card" class="mode-btn" onclick="setMode('flashcards', this)">🧠 Active Recall Cards</button>
+        <button id="btn-aud" class="mode-btn" onclick="setMode('audit', this)">🔍 Bug & Edge Auditor</button>
+        <button id="btn-chat" class="mode-btn" onclick="setMode('chatbot', this)">💬 General Chatbot</button>
+        
+        <label id="upload-label" for="file-input" class="file-upload-btn">
+            📂 Upload File
+        </label>
+        <input type="file" id="file-input" accept=".txt,.py,.cpp,.hpp,.js,.html,.css,.json,.md" onchange="handleFileUpload(this)">
+    </div>
+
+    <div id="utility-interface" class="workspace-view">
+        <div class="panel">
+            <div class="panel-header">Input Data</div>
+            <textarea id="input-payload" placeholder="Paste your raw scripts or notes here..."></textarea>
+        </div>
+        <div class="panel">
+            <div class="panel-header">Output Engine Terminal</div>
+            <div id="output-terminal" class="terminal-output">System idle. Select a utility mode, paste your text, and click RUN...</div>
+        </div>
+    </div>
+    <div id="utility-action" class="action-container">
+        <button id="run-btn" class="prime-btn" onclick="processUtilityData()">RUN</button>
+    </div>
+
+    <div id="chat-interface" class="workspace-view hidden">
+        <div id="chat-timeline" class="chat-timeline">
+            <div class="system-status">Initialized offline chat node with Offnet AI. Ready to converse.</div>
+        </div>
+        <div class="chat-input-deck">
+            <input type="text" id="chat-message-input" placeholder="Type message and press Enter or click Send..." onkeypress="handleChatKeyPair(event)">
+            <button id="chat-send-btn" class="prime-btn" onclick="processChatConversation()">SEND</button>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'summarize';
+        // ADJUST THIS WHEN MOBILING (e.g., 'http://192.168.1.X:5000/api/chat')
+        const SERVER_URL = 'http://127.0.0.1:5000/api/chat';
+
+        function setMode(mode, button) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            button.classList.add('active');
+
+            const utilView = document.getElementById('utility-interface');
+            const utilAction = document.getElementById('utility-action');
+            const chatView = document.getElementById('chat-interface');
+            const uploadBtn = document.getElementById('upload-label');
+
+            if (mode === 'chatbot') {
+                // Instantly swap view states to display standard conversation timeline
+                utilView.classList.add('hidden');
+                utilAction.classList.add('hidden');
+                uploadBtn.classList.add('hidden');
+                chatView.classList.remove('hidden');
+                document.getElementById('chat-message-input').focus();
+            } else {
+                // Fallback to structural workbench layout for engineering modes
+                chatView.classList.add('hidden');
+                utilView.classList.remove('hidden');
+                utilAction.classList.remove('hidden');
+                uploadBtn.classList.remove('hidden');
+            }
+        }
+
+        function handleFileUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            const inputField = document.getElementById('input-payload');
+            inputField.value = `⏳ Loading contents of ${file.name}...`;
+            reader.onload = function(e) { inputField.value = e.target.result; };
+            reader.readAsText(file);
+        }
+
+        // Processing Logic for Workbench Tools
+        async function processUtilityData() {
+            const inputField = document.getElementById('input-payload');
+            const outputTerminal = document.getElementById('output-terminal');
+            const runBtn = document.getElementById('run-btn');
+            const textData = inputField.value.trim();
+            
+            if (!textData || textData.startsWith("⏳ Loading contents")) return;
+
+            runBtn.disabled = true;
+            runBtn.textContent = "CRUNCHING...";
+            outputTerminal.textContent = "⚙️ Initializing localized processing channels...\n\n";
+
+            try {
+                const response = await fetch(SERVER_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: textData, mode: currentMode })
+                });
+                if (!response.ok) throw new Error("Server communication error.");
+                
+                outputTerminal.textContent = ""; 
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    outputTerminal.textContent += decoder.decode(value, { stream: true });
+                    outputTerminal.scrollTop = outputTerminal.scrollHeight; 
+                }
+            } catch (error) {
+                outputTerminal.textContent = `❌ Execution Error: ${error.message}`;
+            } finally {
+                runBtn.disabled = false;
+                runBtn.textContent = "RUN ENGINE";
+            }
+        }
+
+        // Processing Logic for Chat Bubble Mode
+        function handleChatKeyPair(event) {
+            if (event.key === 'Enter') processChatConversation();
+        }
+
+        async function processChatConversation() {
+            const chatInput = document.getElementById('chat-message-input');
+            const timeline = document.getElementById('chat-timeline');
+            const sendBtn = document.getElementById('chat-send-btn');
+            const userText = chatInput.value.trim();
+
+            if (!userText || sendBtn.disabled) return;
+
+            chatInput.value = "";
+            sendBtn.disabled = true;
+
+            // 1. Create and Append User Bubble to Timeline
+            const userBubble = document.createElement('div');
+            userBubble.className = 'msg user-msg';
+            userBubble.textContent = userText;
+            timeline.appendChild(userBubble);
+            timeline.scrollTop = timeline.scrollHeight;
+
+            // 2. Create and Append Loading AI Bubble to Timeline
+            const aiBubble = document.createElement('div');
+            aiBubble.className = 'msg ai-msg';
+            aiBubble.textContent = "⚡ Core thinking...";
+            timeline.appendChild(aiBubble);
+            timeline.scrollTop = timeline.scrollHeight;
+
+            try {
+                const response = await fetch(SERVER_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: userText, mode: 'chatbot' })
+                });
+                if (!response.ok) throw new Error("Connection failed.");
+
+                aiBubble.textContent = ""; // Flush thought string to make room for token streaming
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    aiBubble.textContent += decoder.decode(value, { stream: true });
+                    timeline.scrollTop = timeline.scrollHeight;
+                }
+            } catch (error) {
+                aiBubble.textContent = `❌ Transmission break. Core dropped the line.`;
+            } finally {
+                sendBtn.disabled = false;
+                chatInput.focus();
+            }
+        }
+    </script>
+</body>
+</html>
